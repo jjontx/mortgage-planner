@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mortgage Payoff Planner</title>
+<meta name="author" content="Jon Jonas">
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #1d2433;
+    --muted: #667085;
+    --line: #e3e7ee;
+    --brand: #2563eb;
+    --brand-soft: #e8efff;
+    --good: #12805c;
+    --good-soft: #e4f6ee;
+    --warn: #b54708;
+    --warn-soft: #fff4e5;
+    --base: #98a2b3;
+    --refi: #9333ea;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: #fff;
+    padding: 28px 20px 24px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 1.7rem; }
+  header p { margin: 0; opacity: .9; }
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 1.1rem; }
+  .card h3 { margin: 16px 0 8px; font-size: .95rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  label { display: block; font-size: .88rem; font-weight: 600; margin: 10px 0 4px; }
+  .hint { font-weight: 400; color: var(--muted); font-size: .8rem; }
+  input[type=text], select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #cfd5df;
+    border-radius: 8px;
+    font-size: .95rem;
+    background: #fff;
+    color: var(--ink);
+  }
+  input:focus, select:focus { outline: 2px solid var(--brand); outline-offset: -1px; border-color: var(--brand); }
+  input[readonly] { background: #f2f4f7; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+  .prefix { position: relative; }
+  .prefix span {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none; font-size: .95rem;
+  }
+  .prefix input { padding-left: 22px; }
+  .suffix { position: relative; }
+  .suffix span {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); pointer-events: none;
+  }
+  button {
+    font: inherit;
+    font-size: .88rem;
+    border: 1px solid #cfd5df;
+    background: #fff;
+    color: var(--ink);
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:hover { background: #f2f4f7; }
+  button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  button.primary:hover { background: #1d4ed8; }
+  button.link { border: none; background: none; color: var(--brand); padding: 4px 0; }
+  button.icon { padding: 8px 10px; color: #b42318; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; margin-top: 12px; }
+  .lump { margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+  .lump .row3 { grid-template-columns: 1.1fr .8fr 1fr auto; }
+  .warnings div {
+    background: var(--warn-soft); color: var(--warn);
+    border: 1px solid #fedf89; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: .9rem;
+  }
+  .summary-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+  .summary-head .who { color: var(--muted); font-size: .9rem; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 640px) { .stats { grid-template-columns: 1fr; } }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .stat .k { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat .v { font-size: 1.45rem; font-weight: 700; margin: 2px 0; }
+  .stat .s { font-size: .88rem; color: var(--muted); }
+  .stat.plan { border-color: #bfd3ff; background: var(--brand-soft); }
+  .stat.save { border-color: #a6e3c8; background: var(--good-soft); }
+  .stat.save .v { color: var(--good); }
+  .payline { margin-top: 14px; font-size: .92rem; color: var(--muted); }
+  .payline b { color: var(--ink); }
+  .goal-result { margin-top: 12px; padding: 12px; border-radius: 8px; background: var(--brand-soft); font-size: .95rem; }
+  .goal-result:empty { display: none; }
+  canvas { width: 100%; height: 300px; display: block; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .85rem; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  .table-tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 8px 0 0 8px; }
+  .seg button:last-child { border-radius: 0 8px 8px 0; }
+  .seg button.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .table-wrap { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; white-space: nowrap; }
+  th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: #f8fafc; font-weight: 600; z-index: 1; }
+  tr.has-extra td { background: #f0fdf6; }
+  tr.final td { background: var(--good-soft); font-weight: 700; }
+  .refi-box { font-size: .92rem; }
+  .refi-box table { white-space: normal; }
+  .refi-box td, .refi-box th { text-align: left; }
+  .note { font-size: .8rem; color: var(--muted); margin-top: 10px; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 10px 20px 30px; }
+  footer p { margin: 4px 0; }
+  footer a { color: var(--brand); }
+  @media print {
+    body { background: #fff; }
+    header { background: none; color: var(--ink); padding: 0 0 10px; }
+    main { display: block; padding: 0; }
+    .inputs, .btns, .table-tools button, .no-print { display: none !important; }
+    .card { break-inside: avoid; border-color: #ccc; }
+    .table-wrap { max-height: none; overflow: visible; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mortgage Payoff Planner</h1>
+  <p>See when you'll be mortgage-free and how much extra principal gets you there sooner.</p>
+</header>
+
+<main>
+  <!-- ============ INPUTS ============ -->
+  <section class="inputs">
+    <div class="card">
+      <h2>1. Your loan</h2>
+      <label>Nickname <span class="hint">(optional)</span></label>
+      <input type="text" data-key="nickname" placeholder="e.g. Our house">
+      <label>Lender / mortgage company <span class="hint">(optional)</span></label>
+      <input type="text" data-key="lender" placeholder="e.g. Sample Bank">
+      <label>Property address <span class="hint">(optional)</span></label>
+      <input type="text" data-key="address" placeholder="e.g. 123 Main St">
+
+      <div class="row">
+        <div>
+          <label>Current balance</label>
+          <div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="balance"></div>
+        </div>
+        <div>
+          <label>Interest rate</label>
+          <div class="suffix"><input type="text" inputmode="decimal" data-key="rate"><span>%</span></div>
+        </div>
+      </div>
+
+      <label>Next payment month <span class="hint">(first payment on this balance)</span></label>
+      <div class="row">
+        <select data-key="startMonth"></select>
+        <input type="text" inputmode="numeric" data-key="startYear" placeholder="Year">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Monthly payment</h2>
+      <label>Principal &amp; interest (P&amp;I) <span class="hint">from your statement</span></label>
+      <div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="pi"></div>
+      <div class="row3" style="grid-template-columns: 1fr auto;">
+        <div>
+          <label>Don't know it? Years left on loan</label>
+          <input type="text" inputmode="numeric" id="calcYears" placeholder="e.g. 28">
+        </div>
+        <button id="calcPi" type="button">Calculate P&amp;I</button>
+      </div>
+
+      <h3>Escrow</h3>
+      <label class="check"><input type="checkbox" data-key="escrowBreakdown"> Enter escrow breakdown</label>
+      <div id="escrowTotalWrap">
+        <label>Escrow per month</label>
+        <div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="escrowTotal"></div>
+      </div>
+      <div id="escrowParts">
+        <div class="row">
+          <div><label>Property taxes</label><div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="taxes"></div></div>
+          <div><label>Home insurance</label><div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="insurance"></div></div>
+        </div>
+        <div class="row">
+          <div><label>Mortgage insurance (PMI)</label><div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="pmi"></div></div>
+          <div><label>Shortage / other</label><div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="otherEscrow"></div></div>
+        </div>
+        <label>Escrow total</label>
+        <div class="prefix"><span>$</span><input type="text" id="escrowSum" readonly></div>
+      </div>
+      <p class="note">Escrow doesn't change your payoff date. It's included so you can see your full monthly payment.</p>
+    </div>
+
+    <div class="card">
+      <h2>3. Extra principal</h2>
+      <label>Extra every month</label>
+      <div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-key="extraMonthly"></div>
+      <p class="note">In months with a one-time payment, the one-time amount is used instead.</p>
+
+      <h3>One-time extra payments</h3>
+      <div id="lumps"></div>
+      <button type="button" class="link" id="addLump">+ Add a one-time payment</button>
+    </div>
+
+    <div class="card">
+      <h2>4. Set a goal</h2>
+      <label>I want to be mortgage-free by</label>
+      <div class="row">
+        <select data-key="goalMonth"></select>
+        <input type="text" inputmode="numeric" data-key="goalYear" placeholder="Year">
+      </div>
+      <div class="goal-result" id="goalResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>5. What-if: refinance <span class="hint">(optional)</span></h2>
+      <div class="row">
+        <div>
+          <label>New rate</label>
+          <div class="suffix"><input type="text" inputmode="decimal" data-key="refiRate" placeholder="e.g. 6.0"><span>%</span></div>
+        </div>
+        <div>
+          <label>New term (years)</label>
+          <input type="text" inputmode="numeric" data-key="refiYears" placeholder="e.g. 30">
+        </div>
+      </div>
+      <p class="note">Uses your current balance and the same extra payments. Closing costs are not included.</p>
+    </div>
+
+    <div class="btns">
+      <button type="button" id="resetSample">Reset to sample</button>
+      <button type="button" id="clearAll">Clear all</button>
+      <button type="button" onclick="window.print()">Print</button>
+    </div>
+    <p class="note">Your numbers are saved only in this browser on this device. Nothing is sent anywhere.</p>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="results">
+    <div class="warnings" id="warnings"></div>
+
+    <div class="card">
+      <div class="summary-head">
+        <h2>Your payoff summary</h2>
+        <span class="who" id="who"></span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="k">Without extra</div>
+          <div class="v" id="baseDate">–</div>
+          <div class="s" id="baseLeft"></div>
+          <div class="s" id="baseInt"></div>
+        </div>
+        <div class="stat plan">
+          <div class="k">With your plan</div>
+          <div class="v" id="planDate">–</div>
+          <div class="s" id="planLeft"></div>
+          <div class="s" id="planInt"></div>
+        </div>
+        <div class="stat save">
+          <div class="k">You save</div>
+          <div class="v" id="saveInt">–</div>
+          <div class="s" id="saveTime"></div>
+        </div>
+      </div>
+      <div class="payline" id="payline"></div>
+    </div>
+
+    <div class="card refi-box" id="refiCard" style="display:none">
+      <h2>Refinance comparison</h2>
+      <div id="refiBody"></div>
+    </div>
+
+    <div class="card">
+      <h2>Balance over time</h2>
+      <canvas id="chart"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--base)"></i>Without extra</span>
+        <span><i style="background:var(--brand)"></i>With your plan</span>
+        <span id="refiLegend" style="display:none"><i style="background:var(--refi)"></i>Refinance + your plan</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-tools">
+        <h2 style="margin:0">Payment schedule</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap">
+          <div class="seg">
+            <button type="button" data-view="month" class="on">Monthly</button><button type="button" data-view="year">Yearly</button>
+          </div>
+          <button type="button" id="csv">Download CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="note">Green rows include extra principal. Interest is calculated monthly as balance &times; rate &divide; 12, so results may differ from your lender's by a few cents.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Estimates only. Check exact figures with your mortgage company.</p>
+  <p>&copy; 2026 Jon Jonas. All rights reserved.</p>
+  <p>For permission to copy or redistribute this planner, please contact <a href="mailto:jjontx@gmail.com">jjontx@gmail.com</a>.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "mortgagePlanner.v1";
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const MAX_MONTHS = 1200;
+
+  const now = new Date();
+  const nextM = (now.getMonth() + 1) % 12;
+  const nextY = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+
+  const SAMPLE = {
+    nickname: "Sample home",
+    lender: "Sample Mortgage Co.",
+    address: "123 Example Street",
+    balance: "250000",
+    rate: "6.75",
+    startMonth: String(nextM + 1),
+    startYear: String(nextY),
+    pi: "1850",
+    escrowBreakdown: true,
+    escrowTotal: "700",
+    taxes: "520",
+    insurance: "140",
+    pmi: "40",
+    otherEscrow: "0",
+    extraMonthly: "200",
+    lumps: [{ month: "6", year: String(nextY + 1), amount: "5000" }],
+    goalMonth: "12",
+    goalYear: String(nextY + 15),
+    refiRate: "",
+    refiYears: ""
+  };
+
+  const BLANK = {
+    nickname: "", lender: "", address: "", balance: "", rate: "",
+    startMonth: String(nextM + 1), startYear: String(nextY), pi: "",
+    escrowBreakdown: false, escrowTotal: "", taxes: "", insurance: "", pmi: "", otherEscrow: "",
+    extraMonthly: "", lumps: [], goalMonth: "12", goalYear: "", refiRate: "", refiYears: ""
+  };
+
+  let state = loadState();
+  let view = "month";
+  let lastPlan = null;
+  let lastCharts = null;
+
+  // ---------- helpers ----------
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function num(v) {
+    const n = parseFloat(String(v == null ? "" : v).replace(/[$,%\s]/g, ""));
+    return isFinite(n) ? n : 0;
+  }
+  function money(n, cents = true) {
+    return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString("en-US", {
+      minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0
+    });
+  }
+  function idxOf(month, year) { return num(year) * 12 + (num(month) - 1); }
+  function label(idx) { return MONTHS[((idx % 12) + 12) % 12] + " " + Math.floor(idx / 12); }
+  function duration(months) {
+    const y = Math.floor(months / 12), m = months % 12;
+    const parts = [];
+    if (y) parts.push(y + (y === 1 ? " yr" : " yrs"));
+    if (m || !y) parts.push(m + (m === 1 ? " mo" : " mos"));
+    return parts.join(" ");
+  }
+  function escape(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function payment(principal, annualRate, months) {
+    const r = annualRate / 100 / 12;
+    if (months <= 0) return 0;
+    if (r === 0) return principal / months;
+    return principal * r / (1 - Math.pow(1 + r, -months));
+  }
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && typeof saved === "object") return Object.assign(clone(BLANK), saved);
+    } catch (e) { /* ignore */ }
+    return clone(SAMPLE);
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  function escrowAmount() {
+    if (state.escrowBreakdown) {
+      return num(state.taxes) + num(state.insurance) + num(state.pmi) + num(state.otherEscrow);
+    }
+    return num(state.escrowTotal);
+  }
+
+  // ---------- core calculation ----------
+  // Mirrors the spreadsheet: interest = balance * rate / 12, principal = P&I - interest,
+  // new balance = balance - principal - extra. Final payment is reduced to what's owed.
+  function amortize({ balance, rate, pi, start, escrow, extraMonthly, lumps }) {
+    const rows = [];
+    let bal = balance, totalInterest = 0, totalEscrow = 0, totalExtra = 0;
+    const r = rate / 100 / 12;
+    for (let i = 0; bal > 0.005 && i < MAX_MONTHS; i++) {
+      const idx = start + i;
+      const interest = bal * r;
+      let principal = pi - interest;
+      if (principal <= 0 && !(extraMonthly > 0) && !(lumps[idx] > 0)) {
+        return { ok: false, rows, months: rows.length, totalInterest, reason: "noprogress" };
+      }
+      principal = Math.max(0, Math.min(principal, bal));
+      let extra = lumps[idx] > 0 ? lumps[idx] : (extraMonthly || 0);
+      extra = Math.max(0, Math.min(extra, bal - principal));
+      bal = bal - principal - extra;
+      if (bal < 0.005) bal = 0;
+      totalInterest += interest;
+      totalEscrow += escrow;
+      totalExtra += extra;
+      rows.push({
+        idx, required: principal + interest + escrow, principal, interest, escrow, extra,
+        total: principal + interest + escrow + extra, balance: bal,
+        cumInterest: totalInterest, cumEscrow: totalEscrow
+      });
+    }
+    const ok = bal <= 0.005;
+    return {
+      ok, rows, months: rows.length, totalInterest, totalExtra,
+      payoffIdx: rows.length ? rows[rows.length - 1].idx : start,
+      reason: ok ? null : "toolong"
+    };
+  }
+
+  function lumpMap() {
+    const map = {};
+    (state.lumps || []).forEach(l => {
+      const amt = num(l.amount);
+      if (amt > 0 && num(l.year) > 0) {
+        const i = idxOf(l.month, l.year);
+        map[i] = (map[i] || 0) + amt;
+      }
+    });
+    return map;
+  }
+
+  function inputs() {
+    return {
+      balance: num(state.balance),
+      rate: num(state.rate),
+      pi: num(state.pi),
+      start: idxOf(state.startMonth, state.startYear),
+      escrow: escrowAmount(),
+      extraMonthly: num(state.extraMonthly),
+      lumps: lumpMap()
+    };
+  }
+
+  // ---------- render ----------
+  function recalc() {
+    const inp = inputs();
+    const warnings = [];
+    const $ = id => document.getElementById(id);
+
+    $("escrowSum").value = escrowAmount().toFixed(2);
+    $("who").textContent = [state.nickname, state.lender, state.address].filter(Boolean).join(" · ");
+
+    const ready = inp.balance > 0 && inp.pi > 0 && num(state.startYear) > 1900;
+    if (!ready) {
+      warnings.push("Enter your current balance, interest rate, monthly P&I, and next payment month to see results.");
+      showWarnings(warnings);
+      clearResults();
+      return;
+    }
+    const firstInterest = inp.balance * inp.rate / 100 / 12;
+    if (inp.pi <= firstInterest) {
+      warnings.push(`Your P&I payment (${money(inp.pi)}) doesn't cover the monthly interest (${money(firstInterest)}). Check the rate and payment.`);
+    }
+
+    const base = amortize(Object.assign({}, inp, { extraMonthly: 0, lumps: {} }));
+    const plan = amortize(inp);
+    lastPlan = plan;
+
+    if (!plan.ok) {
+      warnings.push(plan.reason === "noprogress"
+        ? "With these numbers the balance never goes down."
+        : "With these numbers the loan would take more than 100 years to pay off.");
+    }
+    Object.keys(inp.lumps).forEach(k => {
+      if (+k < inp.start) warnings.push(`A one-time payment in ${label(+k)} is before your next payment month and was skipped.`);
+      else if (plan.ok && +k > plan.payoffIdx) warnings.push(`A one-time payment in ${label(+k)} is after your payoff date and isn't needed.`);
+    });
+    showWarnings(warnings);
+
+    setStat("base", base);
+    setStat("plan", plan);
+
+    if (base.ok && plan.ok) {
+      const savedInt = base.totalInterest - plan.totalInterest;
+      const savedMonths = base.months - plan.months;
+      $("saveInt").textContent = money(savedInt, false);
+      $("saveTime").textContent = savedMonths > 0
+        ? duration(savedMonths) + " sooner"
+        : "Add extra principal to start saving";
+    } else {
+      $("saveInt").textContent = "–";
+      $("saveTime").textContent = "";
+    }
+
+    const required = inp.pi + inp.escrow;
+    $("payline").innerHTML =
+      `Monthly: <b>${money(inp.pi)}</b> P&amp;I + <b>${money(inp.escrow)}</b> escrow = <b>${money(required)}</b> required` +
+      (inp.extraMonthly > 0 ? ` &nbsp;+&nbsp; <b>${money(inp.extraMonthly)}</b> extra = <b>${money(required + inp.extraMonthly)}</b> per month` : "") +
+      (plan.totalExtra > 0 ? `<br>Total extra principal over the life of the plan: <b>${money(plan.totalExtra, false)}</b>` : "");
+
+    renderGoal(inp, plan);
+    const refi = renderRefi(inp, plan);
+    lastCharts = { base, plan, refi };
+    drawChart();
+    renderTable();
+  }
+
+  function setStat(prefix, res) {
+    const $ = id => document.getElementById(id);
+    if (res.ok) {
+      $(prefix + "Date").textContent = label(res.payoffIdx);
+      $(prefix + "Left").textContent = res.months + " payments (" + duration(res.months) + ")";
+      $(prefix + "Int").textContent = money(res.totalInterest, false) + " interest";
+    } else {
+      $(prefix + "Date").textContent = "Never";
+      $(prefix + "Left").textContent = "";
+      $(prefix + "Int").textContent = "";
+    }
+  }
+
+  function clearResults() {
+    ["base", "plan"].forEach(p => setStat(p, { ok: false }));
+    document.getElementById("baseDate").textContent = "–";
+    document.getElementById("planDate").textContent = "–";
+    document.getElementById("saveInt").textContent = "–";
+    document.getElementById("saveTime").textContent = "";
+    document.getElementById("payline").innerHTML = "";
+    document.getElementById("goalResult").innerHTML = "";
+    document.getElementById("refiCard").style.display = "none";
+    lastPlan = null; lastCharts = null;
+    drawChart();
+    renderTable();
+  }
+
+  function showWarnings(list) {
+    document.getElementById("warnings").innerHTML = list.map(w => `<div>${escape(w)}</div>`).join("");
+  }
+
+  function renderGoal(inp, plan) {
+    const box = document.getElementById("goalResult");
+    if (!(num(state.goalYear) > 1900)) { box.innerHTML = ""; return; }
+    const target = idxOf(state.goalMonth, state.goalYear);
+    if (target < inp.start) {
+      box.innerHTML = "Pick a goal date after your next payment month.";
+      return;
+    }
+    const finishesBy = extra => {
+      const r = amortize(Object.assign({}, inp, { extraMonthly: extra }));
+      return r.ok && r.payoffIdx <= target;
+    };
+    const onlyLumps = amortize(Object.assign({}, inp, { extraMonthly: 0 }));
+    if (onlyLumps.ok && onlyLumps.payoffIdx <= target) {
+      box.innerHTML = `You'll be done by <b>${label(target)}</b> even with no monthly extra` +
+        (Object.keys(inp.lumps).length ? " (counting your one-time payments)." : ".");
+      return;
+    }
+    let lo = 0, hi = inp.balance;
+    if (!finishesBy(hi)) { box.innerHTML = "That goal isn't reachable with these numbers."; return; }
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2;
+      if (finishesBy(mid)) hi = mid; else lo = mid;
+    }
+    const needed = Math.ceil(hi);
+    const current = inp.extraMonthly;
+    let msg = `To be mortgage-free by <b>${label(target)}</b>, pay about <b>${money(needed, false)}</b> extra per month`;
+    if (Object.keys(inp.lumps).length) msg += " in all other months (one-time payments are used in their own months)";
+    msg += ".";
+    if (current >= needed) msg += `<br>You're on track. Your plan finishes in <b>${label(plan.payoffIdx)}</b>.`;
+    else msg += `<br>That's <b>${money(needed - current, false)}</b> more than you're paying now.`;
+    msg += ` <button type="button" class="link" id="useGoal">Use ${money(needed, false)}/month</button>`;
+    box.innerHTML = msg;
+    document.getElementById("useGoal").onclick = () => {
+      state.extraMonthly = String(needed);
+      document.querySelector('[data-key="extraMonthly"]').value = state.extraMonthly;
+      saveState(); recalc();
+    };
+  }
+
+  function renderRefi(inp, plan) {
+    const card = document.getElementById("refiCard");
+    const legend = document.getElementById("refiLegend");
+    const rate = num(state.refiRate), years = num(state.refiYears);
+    if (!(rate > 0 && years > 0)) { card.style.display = "none"; legend.style.display = "none"; return null; }
+    const newPi = payment(inp.balance, rate, Math.round(years * 12));
+    const refiPlan = amortize(Object.assign({}, inp, { rate, pi: newPi }));
+    const refiBase = amortize(Object.assign({}, inp, { rate, pi: newPi, extraMonthly: 0, lumps: {} }));
+    card.style.display = "";
+    legend.style.display = "";
+    const row = (name, cur, ref) => `<tr><th>${name}</th><td>${cur}</td><td>${ref}</td></tr>`;
+    const diff = plan.totalInterest - refiPlan.totalInterest;
+    document.getElementById("refiBody").innerHTML = `
+      <div class="table-wrap" style="max-height:none">
+      <table>
+        <thead><tr><th></th><th>Current (${inp.rate}%)</th><th>Refinance (${rate}%, ${years} yrs)</th></tr></thead>
+        <tbody>
+          ${row("Monthly P&amp;I", money(inp.pi), money(newPi))}
+          ${row("Payoff, no extra", plan.ok ? label(amortize(Object.assign({}, inp, { extraMonthly: 0, lumps: {} })).payoffIdx) : "–", refiBase.ok ? label(refiBase.payoffIdx) : "–")}
+          ${row("Payoff, with your plan", plan.ok ? label(plan.payoffIdx) : "–", refiPlan.ok ? label(refiPlan.payoffIdx) : "–")}
+          ${row("Total interest, with your plan", money(plan.totalInterest, false), money(refiPlan.totalInterest, false))}
+        </tbody>
+      </table></div>
+      <p>${diff >= 0
+        ? `Refinancing would save about <b>${money(diff, false)}</b> in interest with your plan, before closing costs.`
+        : `Refinancing would cost about <b>${money(-diff, false)}</b> more in interest with your plan.`}
+      Your monthly P&amp;I would ${newPi <= inp.pi ? "drop" : "rise"} by <b>${money(Math.abs(inp.pi - newPi))}</b>.</p>`;
+    return refiPlan;
+  }
+
+  // ---------- table ----------
+  const MONTH_COLS = ["Date", "Required", "Principal", "Interest", "Escrow", "Extra principal", "Total paid", "Principal left", "Interest paid to date", "Escrow paid to date"];
+  const YEAR_COLS = ["Year", "Principal", "Interest", "Escrow", "Extra principal", "Total paid", "Principal left at year end"];
+
+  function yearlyRows(rows) {
+    const out = [];
+    rows.forEach(r => {
+      const y = Math.floor(r.idx / 12);
+      let cur = out[out.length - 1];
+      if (!cur || cur.year !== y) { cur = { year: y, principal: 0, interest: 0, escrow: 0, extra: 0, total: 0, balance: 0, hasExtra: false }; out.push(cur); }
+      cur.principal += r.principal; cur.interest += r.interest; cur.escrow += r.escrow;
+      cur.extra += r.extra; cur.total += r.total; cur.balance = r.balance;
+      if (r.extra > 0) cur.hasExtra = true;
+    });
+    return out;
+  }
+
+  function renderTable() {
+    const thead = document.getElementById("thead");
+    const tbody = document.getElementById("tbody");
+    const rows = lastPlan ? lastPlan.rows : [];
+    const cols = view === "month" ? MONTH_COLS : YEAR_COLS;
+    thead.innerHTML = "<tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr>";
+    if (!rows.length) { tbody.innerHTML = `<tr><td colspan="${cols.length}" style="text-align:center;color:var(--muted)">No schedule yet</td></tr>`; return; }
+    const m = v => money(v);
+    let html = "";
+    if (view === "month") {
+      rows.forEach((r, i) => {
+        const cls = i === rows.length - 1 && lastPlan.ok ? "final" : (r.extra > 0 ? "has-extra" : "");
+        html += `<tr class="${cls}"><td>${label(r.idx)}</td><td>${m(r.required)}</td><td>${m(r.principal)}</td><td>${m(r.interest)}</td><td>${m(r.escrow)}</td><td>${r.extra ? m(r.extra) : ""}</td><td>${m(r.total)}</td><td>${m(r.balance)}</td><td>${m(r.cumInterest)}</td><td>${m(r.cumEscrow)}</td></tr>`;
+      });
+    } else {
+      const ys = yearlyRows(rows);
+      ys.forEach((r, i) => {
+        const cls = i === ys.length - 1 && lastPlan.ok ? "final" : (r.hasExtra ? "has-extra" : "");
+        html += `<tr class="${cls}"><td>${r.year}</td><td>${m(r.principal)}</td><td>${m(r.interest)}</td><td>${m(r.escrow)}</td><td>${r.extra ? m(r.extra) : ""}</td><td>${m(r.total)}</td><td>${m(r.balance)}</td></tr>`;
+      });
+    }
+    tbody.innerHTML = html;
+  }
+
+  function downloadCsv() {
+    if (!lastPlan || !lastPlan.rows.length) return;
+    const f = v => v.toFixed(2);
+    let lines;
+    if (view === "month") {
+      lines = [MONTH_COLS].concat(lastPlan.rows.map(r => [label(r.idx), f(r.required), f(r.principal), f(r.interest), f(r.escrow), f(r.extra), f(r.total), f(r.balance), f(r.cumInterest), f(r.cumEscrow)]));
+    } else {
+      lines = [YEAR_COLS].concat(yearlyRows(lastPlan.rows).map(r => [r.year, f(r.principal), f(r.interest), f(r.escrow), f(r.extra), f(r.total), f(r.balance)]));
+    }
+    const csv = lines.map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    const name = (state.nickname || "mortgage").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "mortgage";
+    a.href = URL.createObjectURL(blob);
+    a.download = `${name}-payoff-${view === "month" ? "monthly" : "yearly"}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  // ---------- chart ----------
+  function drawChart() {
+    const canvas = document.getElementById("chart");
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!lastCharts) return;
+    const css = getComputedStyle(document.documentElement);
+    const series = [
+      { res: lastCharts.base, color: css.getPropertyValue("--base").trim(), dash: [6, 4] },
+      { res: lastCharts.plan, color: css.getPropertyValue("--brand").trim(), dash: [] }
+    ];
+    if (lastCharts.refi) series.push({ res: lastCharts.refi, color: css.getPropertyValue("--refi").trim(), dash: [] });
+
+    const start = inputs().start;
+    const startBal = num(state.balance);
+    const end = Math.max(...series.map(s => s.res.rows.length ? s.res.rows[s.res.rows.length - 1].idx : start), start + 12);
+    const padL = 64, padR = 14, padT = 12, padB = 28;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const x = idx => padL + (idx - (start - 1)) / (end - (start - 1)) * pw;
+    const y = v => padT + ph - (v / startBal) * ph;
+
+    ctx.font = "12px -apple-system, Segoe UI, sans-serif";
+    ctx.fillStyle = "#667085";
+    ctx.strokeStyle = "#e3e7ee";
+    ctx.lineWidth = 1;
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (let i = 0; i <= 4; i++) {
+      const v = startBal * i / 4, yy = y(v);
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+      ctx.fillText(v >= 1000 ? "$" + Math.round(v / 1000) + "k" : "$" + Math.round(v), padL - 8, yy);
+    }
+    const y0 = Math.floor(start / 12), y1 = Math.floor(end / 12);
+    const step = Math.max(1, Math.ceil((y1 - y0) / Math.max(2, Math.floor(pw / 70))));
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let yr = y0 + 1; yr <= y1; yr += step) {
+      const xx = x(yr * 12);
+      if (xx < padL || xx > w - padR) continue;
+      ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + ph); ctx.stroke();
+      ctx.fillText(String(yr), xx, padT + ph + 8);
+    }
+
+    series.forEach(s => {
+      if (!s.res.rows.length) return;
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.5; ctx.setLineDash(s.dash);
+      ctx.beginPath();
+      ctx.moveTo(x(start - 1), y(startBal));
+      s.res.rows.forEach(r => ctx.lineTo(x(r.idx), y(r.balance)));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+  }
+
+  // ---------- one-time payments ----------
+  function monthOptions(sel) {
+    return MONTHS.map((m, i) => `<option value="${i + 1}"${String(i + 1) === String(sel) ? " selected" : ""}>${m}</option>`).join("");
+  }
+
+  function renderLumps() {
+    const wrap = document.getElementById("lumps");
+    wrap.innerHTML = (state.lumps || []).map((l, i) => `
+      <div class="lump">
+        <div class="row3">
+          <div><label>Month</label><select data-lump="${i}" data-field="month">${monthOptions(l.month)}</select></div>
+          <div><label>Year</label><input type="text" inputmode="numeric" data-lump="${i}" data-field="year" value="${escape(l.year)}"></div>
+          <div><label>Amount</label><div class="prefix"><span>$</span><input type="text" inputmode="decimal" data-lump="${i}" data-field="amount" value="${escape(l.amount)}"></div></div>
+          <button type="button" class="icon" data-remove="${i}" title="Remove">&times;</button>
+        </div>
+      </div>`).join("") || `<p class="note" style="margin-top:0">None yet. Add a bonus, tax refund, or savings you plan to put toward the loan.</p>`;
+  }
+
+  // ---------- wiring ----------
+  function fillForm() {
+    document.querySelectorAll("[data-key]").forEach(el => {
+      const k = el.dataset.key;
+      if (el.tagName === "SELECT" && !el.options.length) el.innerHTML = monthOptions(state[k]);
+      if (el.type === "checkbox") el.checked = !!state[k];
+      else el.value = state[k] == null ? "" : state[k];
+    });
+    toggleEscrow();
+    renderLumps();
+  }
+
+  function toggleEscrow() {
+    document.getElementById("escrowParts").style.display = state.escrowBreakdown ? "" : "none";
+    document.getElementById("escrowTotalWrap").style.display = state.escrowBreakdown ? "none" : "";
+  }
+
+  let pending = false;
+  function schedule() {
+    saveState();
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; recalc(); });
+  }
+
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if (el.dataset.key) {
+      state[el.dataset.key] = el.type === "checkbox" ? el.checked : el.value;
+      if (el.dataset.key === "escrowBreakdown") toggleEscrow();
+      schedule();
+    } else if (el.dataset.lump != null) {
+      state.lumps[+el.dataset.lump][el.dataset.field] = el.value;
+      schedule();
+    }
+  });
+  document.addEventListener("change", e => {
+    if (e.target.type === "checkbox" || e.target.tagName === "SELECT") e.target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  document.addEventListener("click", e => {
+    const rm = e.target.closest("[data-remove]");
+    if (rm) { state.lumps.splice(+rm.dataset.remove, 1); renderLumps(); schedule(); }
+    const v = e.target.closest("[data-view]");
+    if (v) {
+      view = v.dataset.view;
+      document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("on", b === v));
+      renderTable();
+    }
+  });
+
+  document.getElementById("addLump").onclick = () => {
+    const s = idxOf(state.startMonth, state.startYear) + 12;
+    state.lumps = state.lumps || [];
+    state.lumps.push({ month: String((s % 12) + 1), year: String(Math.floor(s / 12)), amount: "" });
+    renderLumps(); schedule();
+  };
+  document.getElementById("calcPi").onclick = () => {
+    const years = num(document.getElementById("calcYears").value);
+    const bal = num(state.balance);
+    if (!(years > 0 && bal > 0)) { alert("Enter your current balance, interest rate, and years left first."); return; }
+    state.pi = payment(bal, num(state.rate), Math.round(years * 12)).toFixed(2);
+    document.querySelector('[data-key="pi"]').value = state.pi;
+    schedule();
+  };
+  document.getElementById("resetSample").onclick = () => {
+    if (!confirm("Replace your numbers with the sample?")) return;
+    state = clone(SAMPLE); fillForm(); schedule();
+  };
+  document.getElementById("clearAll").onclick = () => {
+    if (!confirm("Clear all your numbers?")) return;
+    state = clone(BLANK); fillForm(); schedule();
+  };
+  document.getElementById("csv").onclick = downloadCsv;
+  window.addEventListener("resize", drawChart);
+  window.addEventListener("beforeprint", drawChart);
+
+  fillForm();
+  recalc();
+})();
+</script>
+</body>
+</html>
