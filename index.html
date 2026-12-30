@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta charset="utf-8"><meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Payoff — Three mortgage planner concepts</title>
+<title>Payoff — Mortgage Payoff Planner</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -58,6 +58,9 @@ aside{border:1px solid var(--rule);background:var(--panel);border-radius:22px;pa
 .loan span{color:var(--secondary)}
 hr{border:0;border-top:1px solid var(--rule);margin:25px 0}
 .extra label{font-weight:550}
+.planTools button{font-size:15px;font-weight:550;color:var(--ink)}
+.planTools button:hover{color:var(--accent)}
+@media(max-width:850px){.planTools{grid-column:1/-1}}
 .amount{margin:11px 0 10px;gap:12px}
 .amount label{font-size:36px;font-weight:600;letter-spacing:-.055em;display:flex;align-items:center;flex:1;min-width:0}
 .amount input{background:transparent;width:100%;min-width:0;letter-spacing:inherit;padding:0;border:0;border-radius:4px;font-variant-numeric:tabular-nums}
@@ -243,22 +246,18 @@ tbody td:nth-child(3){font-weight:550;color:var(--accent)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<meta property="og:title" content="Payoff Three mortgage planner concepts" />
-<meta property="og:description" content="A collection of design concepts for a mortgage payoff planner tool featuring payment schedules and balance projections." />
-<meta property="og:url" content="https://bitter-slate-keb6.here.now/" />
+<meta property="og:title" content="Payoff — Mortgage Payoff Planner" />
+<meta property="og:description" content="See when you'll be mortgage-free and how much extra principal gets you there sooner." />
+<meta property="og:url" content="https://jjontx.github.io/mortgage-planner/" />
 <meta property="og:type" content="website" />
-<meta property="og:image" content="https://here.now/og/bitter-slate-keb6.jpg" />
-<meta property="og:image:width" content="1280" />
-<meta property="og:image:height" content="720" />
-<meta name="twitter:image" content="https://here.now/og/bitter-slate-keb6.jpg" />
-<meta name="twitter:card" content="summary_large_image" /></head>
+<meta name="twitter:card" content="summary" /></head>
 <body>
 <header><div class="wrap top">
   <div class="brand row" aria-label="Payoff mortgage planner">
     <svg class="logo" width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M1 13 16 1l15 12v6L16 7 1 19zM5 19l11-9 11 9v11H5zm5 6h4v-5h-4zm8 0h4v-9h-4z" fill-rule="evenodd"/></svg>Payoff
     <span class="tagline"><b>Mortgage Payoff Planner</b><small>See when you'll be mortgage-free and how much extra principal gets you there sooner.</small></span>
   </div>
-  <nav class="nav" aria-label="Design concepts"></nav>
+  <nav class="nav" aria-label="Page style"></nav>
   <div class="row actions">
     <button data-open="reset" title="Reset to sample" aria-label="Reset to sample" data-icon="reset"></button>
     <button class="box" data-open="schedule" data-icon="calendar">Schedule</button>
@@ -296,8 +295,8 @@ tbody td:nth-child(3){font-weight:550;color:var(--accent)}
     <p>Estimates only. Check exact figures with your mortgage company.</p>
   </div>
   <div class="right">
-    <p>&copy; 2026 Jon Jonas. All rights reserved.</p>
-    <p>For permission to copy or redistribute this planner, please contact <a href="mailto:jjontx@gmail.com">jjontx@gmail.com</a>.</p>
+    <p>&copy; 2026 Jon J. Released under the MIT License, free to use, copy and modify.</p>
+    <p>Contact: <a href="mailto:jjontx@gmail.com">jjontx@gmail.com</a></p>
   </div>
 </footer>
 <dialog aria-labelledby="title"></dialog>
@@ -327,7 +326,7 @@ function icon(k,size=17){
 const themes=['focus','journey','ledger'];
 $('.nav').innerHTML=themes.map(v=>'<button data-theme="'+v+'">'+icon(v)+v[0].toUpperCase()+v.slice(1)+'</button>').join('');
 document.querySelectorAll('[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon,18)));
-$('#privacy').innerHTML=icon('lock',14)+'Numbers stay in this tab.';
+$('#privacy').innerHTML=icon('lock',14)+'Numbers are saved only on this device.';
 const now=new Date(), first=now.getFullYear()*12+now.getMonth()+1;
 const sample={balance:250000,rate:6.75,pi:1850,escrow:700,start:first,extra:200,once:[{at:Math.floor(first/12)*12+17,amount:5000}]};
 const fmt=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
@@ -341,7 +340,20 @@ const indexOfMonth=s=>Number(s.slice(0,4))*12+Number(s.slice(5))-1;
 const duration=n=>(n>=12?Math.floor(n/12)+'y ':'')+(n%12||!n?n%12+'m':'');
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let loan=structuredClone(sample),view=themes.includes(location.hash.slice(1))?location.hash.slice(1):'focus';
+const STORAGE_KEY='payoffPlanner.v1';
+function restore(){
+  try{
+    const s=JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const ok=s&&['balance','rate','pi','escrow','start','extra'].every(k=>Number.isFinite(s[k]))&&
+      Array.isArray(s.once)&&s.once.every(p=>p&&Number.isFinite(p.at)&&Number.isFinite(p.amount));
+    if(ok&&project(s))return s;
+  }catch(e){}
+  return structuredClone(sample);
+}
+function persist(){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(loan))}catch(e){}
+}
+let loan=restore(),view=themes.includes(location.hash.slice(1))?location.hash.slice(1):'focus';
 let original,plan,position,playing=false,frame,animation,hoverPart=-1;
 function monthly(b,r,n){
   const i=r/1200;
@@ -367,6 +379,7 @@ function project(l,extra=0,once=[]){
 function refresh(){
   original=project(loan);
   plan=project(loan,loan.extra,loan.once);
+  persist();
 }
 refresh();
 const bind=(id,value)=>{const el=$('[data-value="'+id+'"]');if(el)el.textContent=value};
@@ -375,6 +388,8 @@ const openButton=(key,name,symbol)=>'<button data-open="'+key+'">'+icon(symbol)+
 const play='<button class="box" id="play" aria-label="Play timeline"></button>';
 const legend='<div class="legend"><span><i></i>Your plan</span><span><i></i>Original loan</span></div>';
 const tools='<div class="tools">'+openButton('goal','Set a goal','goal')+openButton('refi','Refinance','refinance')+'<button data-open="compare">Compare plans '+icon('arrow')+'</button></div>';
+const compareOnly='<div class="tools"><button data-open="compare">Compare plans '+icon('arrow')+'</button></div>';
+const planTools='<div class="pair planTools">'+openButton('goal','Set a goal','goal')+openButton('refi','Refinance','refinance')+'</div>';
 const plot='<div class="plot" role="slider" aria-label="Remaining mortgage balance by month" aria-valuemin="0" tabindex="0"><svg aria-hidden="true"></svg></div>';
 const transport='<div class="row transport">'+play+'<strong>'+field('date')+'</strong><input type="range" aria-label="Payment month" id="time" min="1" step="1"></div>';
 function controls(){
@@ -394,13 +409,14 @@ function focus(){
         <div class="loan">${[['Balance',cash(loan.balance)],['Interest rate',loan.rate+'%'],['Principal & interest',precise(loan.pi)],['Escrow',cash(loan.escrow)]].map(([k,v])=>'<div class="pair"><span>'+k+'</span><b>'+v+'</b></div>').join('')}</div></div>
       <hr>${controls()}${bonus()}<hr>
       <div><div class="pair total">Monthly total<strong>${field('total')}</strong></div><p class="hint">Includes escrow and monthly extra</p></div>
+      <hr>${planTools}
     </aside>
     <section>
       <div class="hero"><div><h1 class="eyebrow">Mortgage-free by</h1><strong class="big">${field('end')}</strong>
         <span class="badge">${icon('clock',15)}${field('savedTime')}</span></div>
         <div><p class="eyebrow">Interest saved</p><strong class="big green">${field('saved')}</strong>
         <div class="sub">vs. ${cash(original.cost)} originally</div></div></div>
-      <div class="pair">${legend}${play}</div>${plot}${tools}
+      <div class="pair">${legend}${play}</div>${plot}${compareOnly}
     </section>
   </div>`;
 }
@@ -626,7 +642,7 @@ function glide(from){
 }
 function updateExtra(value,typing=false){
   const prior=plan;
-  stop();loan.extra=clamp(Math.round(value*100)/100,0,999999);
+  stop();loan.extra=clamp(Math.round(value*100)/100,0,999999);persist();
   if(!typing)$('#extra').value=loan.extra;
   plan=project(loan,loan.extra,loan.once);
   position=Math.min(position,limit());numbers();glide(prior);
@@ -833,7 +849,7 @@ function schedule(){
   $('#schedule').scrollIntoView({behavior:reduce.matches?'instant':'smooth'});
 }
 function reset(){
-  panel('Reset to sample?','<p>Replace your edits in all three concepts with the sample mortgage.</p>','Reset sample',()=>{loan=structuredClone(sample)});
+  panel('Reset to sample?','<p>Replace your numbers with the sample mortgage.</p>','Reset sample',()=>{loan=structuredClone(sample)});
 }
 document.addEventListener('click',e=>{
   const button=e.target.closest('button');
